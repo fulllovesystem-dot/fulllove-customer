@@ -33,9 +33,17 @@ const subs = new Set();
 function attach(s) {
   if (s.unsub) return;
   if (!s.public && !authed) return;
-  s.unsub = s.make((e) => { s.unsub && s.unsub(); s.unsub = null; if (s.err) s.err(mapErr(e)); });
+  s.unsub = s.make((e) => {
+    s.unsub && s.unsub(); s.unsub = null;
+    // Just after sign-in (e.g. first admin being created) the staff record may not exist yet:
+    // retry a few times quietly before reporting the error.
+    if (e && e.code === "permission-denied" && authed && (s.tries = (s.tries || 0) + 1) <= 6) {
+      clearTimeout(s.t); s.t = setTimeout(() => attach(s), 1500 * s.tries); return;
+    }
+    if (s.err) s.err(mapErr(e));
+  });
 }
-function detach(s) { if (s.unsub) { s.unsub(); s.unsub = null; } }
+function detach(s) { clearTimeout(s.t); s.tries = 0; if (s.unsub) { s.unsub(); s.unsub = null; } }
 function listen(isPublic, make, err) {
   const s = { public: isPublic, make, err, unsub: null };
   subs.add(s); attach(s);
