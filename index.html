@@ -345,6 +345,9 @@ td.num{font-variant-numeric:tabular-nums;font-weight:700}
 .gacts{display:flex;gap:10px;justify-content:center;margin-top:6px}
 .gacts .btn{font-size:18px;padding:12px 26px}
 #nsh{z-index:20}
+.viewas{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:14px;color:var(--muted,#7a6670)}
+.viewas button{border:2px solid var(--line,#eadde3);background:var(--surface,#fff);color:inherit;border-radius:999px;padding:5px 12px;font-size:14px;font-weight:700;color:#33222A}
+.viewas button[aria-pressed="true"]{background:#33222A;color:#fff;border-color:#33222A}
 .modebadge{display:inline-flex;align-items:center;gap:8px;font-weight:700;border-radius:999px;padding:5px 6px 5px 14px;color:#fff;font-size:15px}
 .modebadge button{border:0;border-radius:999px;background:rgba(255,255,255,.92);color:#33222A;padding:4px 12px;font-size:13.5px;font-weight:700}
 .mb-admin{background:#2F6FB5}.mb-kitchen{background:#E07A00}.mb-nanny{background:#D6336C}.mb-front{background:#7B4FB8}.mb-takeaway{background:#C2410C}.mb-clean{background:#0E8A5F}
@@ -1880,11 +1883,14 @@ nav.depts button[data-dept="cust"]{--c:#2F6FB5}
     if(me) h+='<span class="modebadge mb-'+mode+'">👤 '+esc(me.name)+' · '+deptTxt(mode)+'<button type="button" id="logout">'+L('登出 / 换人','Log out')+'</button></span>';
     h+='<button type="button" class="btn small" data-lang-toggle>'+langBtnTxt()+'</button>';
     if(mode==='admin') h+='<button type="button" class="btn small" id="staffBtn">'+L('👥 员工和密码','👥 Staff & passwords')+'</button>';
+    if(me&&me.dept==='admin') h+='<div class="viewas"><span>'+L('👀 查看部门：','👀 View department:')+'</span>'+['admin','front','kitchen','nanny','takeaway','clean'].map(d=>'<button type="button" class="mb-'+d+'" data-viewas="'+d+'" aria-pressed="'+(mode===d)+'">'+deptTxt(d)+'</button>').join('')+'</div>';
     $('#lockbar').innerHTML=h;
   }
   $('#lockbar').addEventListener('click',e=>{
     if(e.target.id==='logout') logout();
     if(e.target.id==='staffBtn') openStaff();
+    const v=e.target.closest('[data-viewas]');
+    if(v&&me&&me.dept==='admin'&&v.dataset.viewas!==mode){mode=v.dataset.viewas;applyMode();window.scrollTo(0,0);}
   });
 
   /* ---------- login gate ---------- */
@@ -1943,7 +1949,7 @@ nav.depts button[data-dept="cust"]{--c:#2F6FB5}
     finally{setupBusy=false; sb.disabled=false; sb.textContent=L('建立并进入','Create & enter');}
   });
   function login(s){
-    me={id:s.id,name:s.name}; mode=s.dept; gStaff=null;
+    me={id:s.id,name:s.name,dept:s.dept}; mode=s.dept; gStaff=null;
     $('#gate').hidden=true; applyMode();
   }
   function logout(){
@@ -1959,7 +1965,7 @@ nav.depts button[data-dept="cust"]{--c:#2F6FB5}
       const s=staff.find(x=>x.id===me.id);
       if(!s||s.active===false){logout();return;}
       me.name=s.name;
-      if(s.dept!==mode){mode=s.dept;applyMode();}
+      if(s.dept!==me.dept){me.dept=s.dept;mode=s.dept;applyMode();}
       return;
     }
     if(!FLAuth.ready()) return;
