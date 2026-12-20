@@ -1936,9 +1936,10 @@ nav.depts button[data-dept="cust"]{--c:#2F6FB5}
     try{
       const email=FLAuth.newEmail(), uid=await FLAuth.createSelf(email,p1);
       const s={name:n,dept:'admin',email,active:true,createdAt:new Date().toISOString()};
-      await db.doc('meta/setup').set({adminUid:uid,createdAt:new Date().toISOString()});
-      await db.collection('roster').doc(uid).set(s); login({id:uid,...s});
-    }catch(err){$('#gsErr').textContent=err&&err.code==='invalid_argument'?L('你没有编辑权限，请联系 APP 的主人。','Could not create, please try again.'):L('建立失败，请再试一次。','Could not create, please try again.')+(err&&err.code&&err.code!=='invalid_argument'?' ('+err.code+')':'');try{FLAuth.signOut();}catch(_){}}
+      const tmo=(p,w)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>{const x=new Error('timeout');x.code='timeout-'+w;j(x);},20000))]);
+      await tmo(db.doc('meta/setup').set({adminUid:uid,createdAt:new Date().toISOString()}),'setup');
+      await tmo(db.collection('roster').doc(uid).set(s),'roster'); login({id:uid,...s});
+    }catch(err){$('#gsErr').textContent=err&&err.code==='invalid_argument'?L('没有权限（Firebase 规则）。','No permission (Firebase rules).')+' [v3]':L('建立失败，请再试一次。','Could not create, please try again.')+(err&&err.code&&err.code!=='invalid_argument'?' ('+err.code+')':'')+' [v3]';try{FLAuth.signOut();}catch(_){}}
     finally{setupBusy=false; sb.disabled=false; sb.textContent=L('建立并进入','Create & enter');}
   });
   function login(s){
