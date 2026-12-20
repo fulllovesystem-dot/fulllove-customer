@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// 爱满天下 · 妈妈入住簿 — Firestore 安全规则
+// 贴到 Firebase → Firestore Database → Rules → Publish
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return /databases/$(database)/documents/roster/$(request.auth.uid); }
+    // 有账号、没有被停用
+    function isActive() {
+      return signedIn() && exists(me()) && get(me()).data.active == true;
+    }
+    function isAdmin() { return isActive() && get(me()).data.dept == 'admin'; }
+    // 第一次使用：还没有管理员，正在建立第一个管理员
+    function isFirstSetup() {
+      let setup = /databases/$(database)/documents/meta/setup;
+      return signedIn() && (
+        (!exists(setup) && getAfter(setup).data.adminUid == request.auth.uid) ||
+        (exists(setup) && get(setup).data.adminUid == request.auth.uid && !exists(me()))
+      );
+    }
+
+    match /meta/setup {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.adminUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // 员工名单（登入页面要显示名字，所以公开读；不放密码）
+    match /roster/{uid} {
+      allow read: if true;
+      allow create: if isAdmin()
+        || (isFirstSetup() && uid == request.auth.uid && request.resource.data.dept == 'admin');
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // 妈妈、配套、药材、外卖、设定：有效员工都可以读写
+    match /mothers/{id}  { allow read, write: if isActive(); }
+    match /herbs/{id}    { allow read, write: if isActive(); }
+    match /plans/{id}    { allow read, write: if isActive(); }
+    match /pkgver/{id}   { allow read, write: if isActive(); }
+    match /packages/{id} { allow read, write: if isActive(); }
+    match /takeaway/{id} { allow read, write: if isActive(); }
+    match /settings/{id} { allow read, write: if isActive(); }
+  }
+}

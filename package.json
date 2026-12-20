@@ -1,0 +1,15 @@
+{
+  "name": "fulllove-customer",
+  "version": "1.0.0",
+  "description": "爱满天下 · 妈妈入住簿",
+  "scripts": {
+    "build": "esbuild src/fb.js --bundle --minify --format=iife --target=es2019 --outfile=fb.bundle.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "firebase": "^12.19.0"
+  },
+  "private": true
+}
