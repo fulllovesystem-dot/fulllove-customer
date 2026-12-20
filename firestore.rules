@@ -24,7 +24,10 @@ service cloud.firestore {
     match /meta/setup {
       allow get: if true;
       allow create: if signedIn() && request.resource.data.adminUid == request.auth.uid;
-      allow update, delete: if false;
+      // 如果上次建立到一半失败（管理员没有进到员工名单），允许重新建立
+      allow update: if signedIn() && request.resource.data.adminUid == request.auth.uid
+        && !exists(/databases/$(database)/documents/roster/$(resource.data.adminUid));
+      allow delete: if false;
     }
 
     // 员工名单（登入页面要显示名字，所以公开读；不放密码）

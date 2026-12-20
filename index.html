@@ -1924,18 +1924,22 @@ nav.depts button[data-dept="cust"]{--c:#2F6FB5}
     try{await FLAuth.signIn(gStaff.email,v);$('#gErr').textContent='';login(gStaff);}
     catch(err){$('#gErr').textContent=err&&err.code==='auth/too-many-requests'?L('试太多次了，请等几分钟再试。','Too many tries, wait a few minutes.'):L('密码不对，请再试一次。','Wrong password, please try again.');$('#gPin').select();}
   });
+  let setupBusy=false;
   $('#gSetup').addEventListener('submit',async e=>{
     e.preventDefault();
+    if(setupBusy) return;
     const n=$('#gsName').value.trim(), p1=$('#gsPin').value.trim(), p2=$('#gsPin2').value.trim();
     if(!n){$('#gsErr').textContent=L('请写你的名字。','Please enter your name.');return;}
     if(p1.length<6){$('#gsErr').textContent=L('密码至少要6个数字或字母。','Password needs at least 6 characters.');return;}
     if(p1!==p2){$('#gsErr').textContent=L('两次密码不一样。','The two passwords don’t match.');return;}
+    const sb=$('#gSetup button[type=submit]'); setupBusy=true; sb.disabled=true; sb.textContent=L('建立中…','Creating…'); $('#gsErr').textContent='';
     try{
       const email=FLAuth.newEmail(), uid=await FLAuth.createSelf(email,p1);
       const s={name:n,dept:'admin',email,active:true,createdAt:new Date().toISOString()};
       await db.doc('meta/setup').set({adminUid:uid,createdAt:new Date().toISOString()});
       await db.collection('roster').doc(uid).set(s); login({id:uid,...s});
-    }catch(err){$('#gsErr').textContent=err&&err.code==='invalid_argument'?L('你没有编辑权限，请联系 APP 的主人。','Could not create, please try again.'):L('建立失败，请再试一次。','Could not create, please try again.');}
+    }catch(err){$('#gsErr').textContent=err&&err.code==='invalid_argument'?L('你没有编辑权限，请联系 APP 的主人。','Could not create, please try again.'):L('建立失败，请再试一次。','Could not create, please try again.')+(err&&err.code&&err.code!=='invalid_argument'?' ('+err.code+')':'');try{FLAuth.signOut();}catch(_){}}
+    finally{setupBusy=false; sb.disabled=false; sb.textContent=L('建立并进入','Create & enter');}
   });
   function login(s){
     me={id:s.id,name:s.name}; mode=s.dept; gStaff=null;
@@ -1960,7 +1964,7 @@ nav.depts button[data-dept="cust"]{--c:#2F6FB5}
     if(!FLAuth.ready()) return;
     const id=FLAuth.uid();
     const s=id&&staff.find(x=>x.id===id&&x.active!==false&&!x.deleted);
-    if(s) login(s); else {if(id)FLAuth.signOut();renderGate();}
+    if(s) login(s); else {if(id&&!setupBusy)FLAuth.signOut();renderGate();}
   }
 
   /* ---------- staff management ---------- */
